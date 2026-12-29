@@ -27,7 +27,10 @@ html,body{overflow-x:hidden}.card{min-width:0}
 .grid .v{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent)}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btn{flex:1;min-width:0;border:0;border-radius:10px;padding:11px 10px;font-size:15px;background:var(--soft);color:var(--accent);font-weight:600}
-.btn.main{background:var(--accent);color:#fff}.btn.ok{background:var(--goodsoft);color:var(--good)}
+.btn.main{background:var(--accent);color:#fff}
+.cp{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px}.cp-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--faint);margin-bottom:4px}
+.cp-h button{border:0;background:var(--soft);color:var(--accent);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+.cp-t{font-size:16px;font-weight:700;line-height:1.5}.cp-b{white-space:pre-wrap;font-size:14.5px;line-height:1.7}.cp-tags{color:#3b6fd8;margin-top:6px;font-size:14px}.btn.ok{background:var(--goodsoft);color:var(--good)}
 select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:48%}
 details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space:pre-wrap;font:14px/1.6 inherit;margin:6px 0 0;background:var(--bg);padding:10px;border-radius:10px}
 .empty{text-align:center;color:var(--faint);padding:40px 0}
@@ -92,6 +95,7 @@ async function post(url, body){
   const r = await fetch(DATA.标记上传, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify(m)});
   if (!r.ok) throw new Error("存不上（" + r.status + "）");
 }
+async function copyNow(text, msg){ try { await navigator.clipboard.writeText(text); toast(msg); } catch(e){ copy(text); } }
 function copy(text){
   // 局域网 http 地址用不了新的剪贴板接口，用老办法
   const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
@@ -111,14 +115,27 @@ function render(){
     <div class="chips"><span class="chip">${esc(w.项目)}${w.产品?" · "+esc(w.产品):""}</span><span class="chip">${esc(w.种类)}</span><span class="chip">${esc((w.日期||"").slice(5))}</span>${w.状态==="已发"?`<span class="chip g">已发 ${esc((w.发布时间||"").slice(5))}</span>`:""}</div>
     <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`).join("")}</div>
     ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部、保存</div>`:""}
-    ${CAN_SHARE?`<div class="row"><button class="btn main" data-go="${w.id}">${READY[w.id]?"去发：选小红书 / 抖音":"一键去发"}</button></div>`:""}
-    <div class="row"><button class="btn" data-view="${w.id}">保存（${w.文件.length}）</button><button class="btn" data-copy="${w.id}">复制文案</button>
-      <button class="btn main" data-done="${w.id}">发完了</button></div>
-    ${w.文案?`<details><summary>看文案</summary><pre>${esc(w.文案)}</pre></details>`:""}</div>`).join("")
+    ${copyBox(w)}
+    <div class="row">${CAN_SHARE?`<button class="btn main" data-go="${w.id}">${BUSY[w.id]||(READY[w.id]?"去发（选小红书/抖音）":"一键去发")}</button>`:""}
+      <button class="btn" data-save="${w.id}">${BUSY["s"+w.id]||(CAN_SHARE&&READY[w.id]?"存到手机":"保存")}</button></div>
+    <div class="row"><button class="btn ok" data-done="${w.id}">发完了</button></div></div>`).join("")
     : `<div class="empty">${st==="待发"?"没有待发的作品 🎉":"还没有已发的"}</div>`;
   if ($("#accs")) $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
 }
 const find = id => DATA.作品.find(w=>w.id===id);
+// 文案拆成 标题 / 正文 / 话题（照 文案.md 的“## 标题 / ## 正文 / ## 话题”）；老板 12-29：标题单独复制，正文和话题一起复制，默认展开
+function splitCopy(md){
+  const o = {标题:"", 正文:"", 话题:""}; if (!md) return o;
+  const parts = md.split(/^##\s+/m);
+  for (const p of parts.slice(1)) { const [h, ...rest] = p.split("\n"); const body = rest.join("\n").trim();
+    if (/标题/.test(h)) o.标题 = body.split("\n").filter(Boolean)[0]||""; else if (/话题|标签/.test(h)) o.话题 = body; else if (/正文|文案/.test(h)) o.正文 = body; }
+  if (!o.正文 && !o.标题) o.正文 = md.replace(/^#.*$/m,"").trim();
+  return o;
+}
+const bodyText = c => [c.正文, c.话题].filter(Boolean).join("\n\n");
+function copyBox(w){ const c = splitCopy(w.文案), t = c.标题 || w.标题;
+  return `<div class="cp"><div class="cp-h">标题<button data-ct="${w.id}">复制标题</button></div><div class="cp-t">${esc(t)}</div></div>
+    <div class="cp"><div class="cp-h">正文 + 话题<button data-cb="${w.id}">复制正文</button></div><div class="cp-b">${esc(c.正文)}</div>${c.话题?`<div class="cp-tags">${esc(c.话题)}</div>`:""}</div>`; }
 function ask(title, sub, ok){ return new Promise(res => {
   $("#askt").textContent = title; $("#asks").textContent = sub; $("#askok").textContent = ok || "确定"; $("#ask").classList.add("show");
   const done = v => { $("#ask").classList.remove("show"); $("#askok").onclick = $("#askno").onclick = $("#ask").onclick = null; res(v); };
@@ -128,15 +145,26 @@ function ask(title, sub, ok){ return new Promise(res => {
 // 小红书、抖音不让网页直接把文案填进发布框（只有它们审核过的 App 能），所以文案靠剪贴板
 const CAN_SHARE = !!(window.isSecureContext && navigator.canShare);
 const READY = {};
-async function prepare(w){
-  const files = [];
+const BUSY = {};
+// 取文件：绕开缓存（图片先被 <img> 缓存过会没有跨域头，就会“取不下来”），显示下载进度
+async function prepare(w, key){
+  const files = []; let got = 0;
   for (const [i, f] of w.文件.entries()) {
-    const r = await fetch(abs(f.url)); const b = await r.blob();
+    const r = await fetch(abs(f.url) + (CLOUD ? "?dl=" + Date.now() : ""), {cache: "no-store", mode: "cors"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const total = +(r.headers.get("Content-Length")||0), rd = r.body && r.body.getReader ? r.body.getReader() : null, chunks = [];
+    if (rd) { for (;;) { const {done, value} = await rd.read(); if (done) break; chunks.push(value); got += value.length;
+        BUSY[key] = `下载中 ${(got/1048576).toFixed(0)}${total?" / "+(total/1048576).toFixed(0):""} MB`; const el = document.querySelector(`[data-${key[0]==="s"?"save":"go"}="${w.id}"]`); if (el) el.textContent = BUSY[key]; } }
+    const b = rd ? new Blob(chunks, {type: r.headers.get("Content-Type")||""}) : await r.blob();
     const ext = (f.url.split(".").pop() || "jpg").toLowerCase();
     files.push(new File([b], `${String(i+1).padStart(2,"0")}.${ext}`, {type: b.type && b.type !== "application/octet-stream" ? b.type : (f.视频 ? "video/mp4" : "image/" + (ext==="jpg"?"jpeg":ext))}));
   }
-  READY[w.id] = files;
+  READY[w.id] = files; delete BUSY[key];
 }
+async function ready(w, key){ if (READY[w.id]) return true; if (BUSY[key]) return false;
+  BUSY[key] = "准备中…"; render();
+  try { await prepare(w, key); toast("下好了，再点一次"); } catch(err){ delete BUSY[key]; toast("没下下来：" + err.message + "，网好一点再试"); }
+  render(); return false; }
 document.addEventListener("click", async e => {
   const t = e.target;
   const a = t.closest("[data-acc]"); if (a){ acc = a.dataset.acc; localStorage.setItem("acc", acc); return render(); }
@@ -146,12 +174,28 @@ document.addEventListener("click", async e => {
     $("#viewer").classList.add("show"); return; }
   if (t.closest("#vclose")){ $("#viewer").classList.remove("show"); $("#vpics").innerHTML = ""; return; }
   const g = t.closest("[data-go]"); if (g){ const w = find(g.dataset.go);
-    if (!READY[w.id]) { g.textContent = "准备图片中…"; try { await prepare(w); toast("准备好了，再点一次"); } catch(err){ toast("图片取不下来：" + err.message); } return render(); }
-    try { await navigator.clipboard.writeText(w.文案 || w.标题); } catch(e){ copy(w.文案 || w.标题); }
-    const data = {files: READY[w.id]};
-    if (!navigator.canShare(data)) return toast("这台手机不支持一次分享这些文件，用“存图”");
-    try { await navigator.share(data); toast("文案已复制，到发布页长按粘贴"); } catch(e){ if (e.name !== "AbortError") toast("没分享出去：" + e.message); }
+    if (!(await ready(w, w.id))) return;
+    const c = splitCopy(w.文案); try { await navigator.clipboard.writeText(bodyText(c)); } catch(e){ copy(bodyText(c)); }
+    const vids = READY[w.id].filter(f=>f.type.startsWith("video")), data = {files: vids.length ? vids : READY[w.id]};
+    if (!navigator.canShare(data)) return toast("这台手机不支持直接分享，先“保存”再去 App 里选");
+    try { await navigator.share(data); toast("正文已复制，到发布页长按粘贴；标题在上面单独复制"); } catch(e){ if (e.name !== "AbortError") toast("没分享出去：" + e.message); }
     return; }
+  const sv = t.closest("[data-save]"); if (sv){ const w = find(sv.dataset.save);
+    // 一点就存进相册：网页自己做不到（苹果不让网页直接写相册），借手机“快捷指令”App 里的“存素材”指令来存（老板 12-29 要）
+    if (CLOUD) {
+      let has = false; try { has = localStorage.getItem("捷径") === "1"; } catch(e){}
+      if (!has) { const ok = await ask("装一次“存素材”快捷指令", "装好以后点“保存”就直接存进相册，不用再选。怎么装看电脑工作台“素材同步”页。", "我装好了");
+        if (!ok) { if (!(await ready(w, "s" + w.id))) return; try { await navigator.share({files: READY[w.id]}); } catch(e){} return; }
+        try { localStorage.setItem("捷径", "1"); } catch(e){} }
+      const urls = w.文件.map(f=>abs(f.url)).join("\n");
+      location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("存素材") + "&input=text&text=" + encodeURIComponent(urls);
+      toast("正在存进相册（视频大，要等一会儿）"); return; }
+    if (!CAN_SHARE) { t.closest(".card").querySelector("[data-view]")?.click(); return; }
+    if (!(await ready(w, "s" + w.id))) return;
+    try { await navigator.share({files: READY[w.id]}); toast("选“存储视频 / 存储图像”就存进相册了"); } catch(e){ if (e.name !== "AbortError") toast("没存上：" + e.message); }
+    return; }
+  const ctt = t.closest("[data-ct]"); if (ctt){ const w = find(ctt.dataset.ct); const c = splitCopy(w.文案); return copyNow(c.标题 || w.标题, "标题已复制"); }
+  const cb = t.closest("[data-cb]"); if (cb){ const w = find(cb.dataset.cb); return copyNow(bodyText(splitCopy(w.文案)), "正文和话题已复制"); }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
   const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
     if (!(await ask("这篇发完了吗？", `${w.标题.length>18?w.标题.slice(0,18)+"…":w.标题}${w.账号?" · "+w.账号:""}`, "发完了"))) return;
