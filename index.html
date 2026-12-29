@@ -37,7 +37,7 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
 .viewer .tip{color:#ccc;text-align:center;font-size:13px;padding:0 16px 8px}
 .acc{font-size:13px;color:var(--faint);margin-top:6px}.acc input{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:55%}
 </style></head><body>
-<header><h1>素材同步<small id="time"></small></h1>
+<header><h1>素材同步<small id="time"></small><button id="reload" style="border:0;background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600">刷新</button></h1>
   <div class="tabs" id="tabs"></div>
   <div class="seg"><button data-st="待发" class="on">待发</button><button data-st="已发">已发</button></div>
 </header>
@@ -157,6 +157,8 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", async e => { const el = e.target; if (!el.dataset.set) return;
   try { await post("/api/set", {id: el.dataset.set, 账号: el.value}); toast(el.value ? "分给了 " + el.value : "取消分配"); load(); } catch(err){ toast("没存上：" + err.message); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+setInterval(() => { if (!document.hidden && !$("#viewer").classList.contains("show")) load(); }, 60000);  // 开着的时候每分钟自己刷新一次
+$("#reload").addEventListener("click", () => { toast("刷新中…"); load(); });
 if (CLOUD) $("#note").textContent = "发了的作品点“发完了”。电脑开着的话 5 分钟内工作台就会显示“已发”；电脑关着也没事，下次开机自动收。";
 load();
 </script></body></html>
