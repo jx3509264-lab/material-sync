@@ -19,12 +19,14 @@ h1{font-size:20px;margin:0 0 8px;display:flex;align-items:center;gap:8px}h1 smal
 main{padding:12px 16px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
 .card.done{opacity:.7}
-.top{display:flex;gap:8px;align-items:flex-start}.top b{flex:1;font-size:16px}
+.top{display:flex;gap:8px;align-items:flex-start}.top b{flex:1;min-width:0;font-size:16px;overflow-wrap:anywhere}
+html,body{overflow-x:hidden}.card{min-width:0}
+.accpick{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--faint)}.accpick select{flex:1;max-width:none;font-size:15px;padding:8px 10px;border-radius:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chip{font-size:12px;background:var(--soft);color:var(--accent);border-radius:6px;padding:2px 8px}.chip.g{background:var(--goodsoft);color:var(--good)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid img,.grid .v{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--soft);display:block}
 .grid .v{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent)}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
-.btn{flex:1;min-width:30%;border:0;border-radius:10px;padding:11px 10px;font-size:15px;background:var(--soft);color:var(--accent);font-weight:600}
+.btn{flex:1;min-width:0;border:0;border-radius:10px;padding:11px 10px;font-size:15px;background:var(--soft);color:var(--accent);font-weight:600}
 .btn.main{background:var(--accent);color:#fff}.btn.ok{background:var(--goodsoft);color:var(--good)}
 select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:48%}
 details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space:pre-wrap;font:14px/1.6 inherit;margin:6px 0 0;background:var(--bg);padding:10px;border-radius:10px}
@@ -38,14 +40,10 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
 .acc{font-size:13px;color:var(--faint);margin-top:6px}.acc input{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:55%}
 </style></head><body>
 <header><h1>素材同步<small id="time"></small><button id="reload" style="border:0;background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600">刷新</button></h1>
-  <div class="tabs" id="tabs"></div>
-  <div class="seg"><button data-st="待发" class="on">待发</button><button data-st="已发">已发</button></div>
+  <label class="accpick">看哪个号 <select id="accsel"></select></label>
 </header>
 <main id="list"><div class="empty">加载中…</div></main>
-<div class="card" style="margin:0 16px"><b>账号</b>
-  <div class="acc" id="accs"></div>
-  <div class="acc"><input id="newacc" placeholder="新账号名字"> <button class="btn" style="flex:none;min-width:0;padding:6px 12px" id="addacc">加</button></div>
-  <div class="acc" id="note">发了的作品点“发完了”，电脑工作台就会显示“已发”。</div></div>
+<div class="acc" id="note" style="margin:0 16px;text-align:center">这里只放待发的作品。发了点“发完了”，它就从这里消失，电脑工作台显示“已发”。<br>分给哪个账号在电脑工作台定。</div>
 <div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
   <div class="tip">长按图片 →“存储到照片”。<a href="xhsdiscover://" style="color:#fff">打开小红书</a> · <a href="snssdk1128://" style="color:#fff">打开抖音</a><br>视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
 <div class="toast" id="toast"></div>
@@ -98,23 +96,21 @@ const accOpts = (cur, proj) => `<option value="">未分配账号</option>` + DAT
 function render(){
   const names = DATA.账号.map(a=>a.名字);
   if (acc && acc !== "_none" && !names.includes(acc)) acc = "";
-  $("#tabs").innerHTML = [["","全部"],["_none","未分配"],...names.map(n=>[n,n])].map(([v,t])=>{
+  $("#accsel").innerHTML = [["","全部账号"],["_none","还没分账号"],...names.map(n=>[n,n])].map(([v,t])=>{
     const n = DATA.作品.filter(w=>w.状态===st && (v===""||(v==="_none"?!w.账号:w.账号===v))).length;
-    return `<button class="tab ${acc===v?"on":""}" data-acc="${esc(v)}">${esc(t)} ${n}</button>`; }).join("");
-  document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on", b.dataset.st===st));
+    return `<option value="${esc(v)}" ${acc===v?"selected":""}>${esc(t)}（${n} 篇）</option>`; }).join("");
   let ws = DATA.作品.filter(w=>w.状态===st && (acc===""||(acc==="_none"?!w.账号:w.账号===acc)));
-  if (st === "已发") ws = ws.sort((a,b)=>(b.发布时间||"").localeCompare(a.发布时间||"")).slice(0, 40);
   $("#list").innerHTML = ws.length ? ws.map(w=>`<div class="card ${w.状态==="已发"?"done":""}">
-    <div class="top"><b>${esc(w.标题)}</b><select data-set="${w.id}">${accOpts(w.账号, w.项目)}</select></div>
+    <div class="top"><b>${esc(w.标题)}</b><span class="chip" style="flex:none;${w.账号?"":"background:#fde2e2;color:#c0392b"}">${w.账号?"👤 "+esc(w.账号):"还没分账号"}</span></div>
     <div class="chips"><span class="chip">${esc(w.项目)}${w.产品?" · "+esc(w.产品):""}</span><span class="chip">${esc(w.种类)}</span><span class="chip">${esc((w.日期||"").slice(5))}</span>${w.状态==="已发"?`<span class="chip g">已发 ${esc((w.发布时间||"").slice(5))}</span>`:""}</div>
     <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`).join("")}</div>
-    ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部</div>`:""}
+    ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部、保存</div>`:""}
     ${CAN_SHARE?`<div class="row"><button class="btn main" data-go="${w.id}">${READY[w.id]?"去发：选小红书 / 抖音":"一键去发"}</button></div>`:""}
-    <div class="row"><button class="btn" data-view="${w.id}">存图（${w.文件.length}）</button><button class="btn" data-copy="${w.id}">复制文案</button>
-      ${w.状态==="已发"?`<button class="btn" data-undo="${w.id}">改回待发</button>`:`<button class="btn main" data-done="${w.id}">发完了</button>`}</div>
+    <div class="row"><button class="btn" data-view="${w.id}">保存（${w.文件.length}）</button><button class="btn" data-copy="${w.id}">复制文案</button>
+      <button class="btn main" data-done="${w.id}">发完了</button></div>
     ${w.文案?`<details><summary>看文案</summary><pre>${esc(w.文案)}</pre></details>`:""}</div>`).join("")
     : `<div class="empty">${st==="待发"?"没有待发的作品 🎉":"还没有已发的"}</div>`;
-  $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
+  if ($("#accs")) $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
 }
 const find = id => DATA.作品.find(w=>w.id===id);
 // 一键去发（只有 https 打开时能用，也就是走缤纷云的时候）：先复制文案，再把图片/视频交给系统分享面板，选小红书或抖音就带着图进发布页，文案长按粘贴
@@ -147,18 +143,19 @@ document.addEventListener("click", async e => {
     return; }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
   const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
-    if (!w.账号 && DATA.账号.length && !confirm("这篇还没分配账号，确定标“已发”吗？")) return;
-    try { await post("/api/set", {id: w.id, 已发: true}); toast("标好了：已发"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
+    if (!confirm(`确定「${w.标题}」已经发出去了？${w.账号?"（账号："+w.账号+"）":"（还没分账号）"}\n点确定后手机上就不再显示这篇。`)) return;
+    try { await post("/api/set", {id: w.id, 已发: true}); toast("标好了：已发，这篇从手机上撤下了"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
   const u = t.closest("[data-undo]"); if (u){ try { await post("/api/set", {id: u.dataset.undo, 已发: false}); toast("改回待发了"); load(); } catch(err){ toast("没改上：" + err.message); } return; }
   const da = t.closest("[data-delacc]"); if (da){ if (!confirm(`删掉账号“${da.dataset.delacc}”？（已经分给它的作品不受影响）`)) return;
     await post("/api/accounts", {名字: da.dataset.delacc, 删: true}); return load(); }
   if (t.closest("#addacc")){ const n = $("#newacc").value.trim(); if (!n) return; await post("/api/accounts", {名字: n}); $("#newacc").value = ""; toast("加好了"); return load(); }
 });
+$("#accsel").addEventListener("change", e => { acc = e.target.value; try { localStorage.setItem("acc", acc); } catch(err){} render(); });
 document.addEventListener("change", async e => { const el = e.target; if (!el.dataset.set) return;
   try { await post("/api/set", {id: el.dataset.set, 账号: el.value}); toast(el.value ? "分给了 " + el.value : "取消分配"); load(); } catch(err){ toast("没存上：" + err.message); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 setInterval(() => { if (!document.hidden && !$("#viewer").classList.contains("show")) load(); }, 60000);  // 开着的时候每分钟自己刷新一次
 $("#reload").addEventListener("click", () => { toast("刷新中…"); load(); });
-if (CLOUD) $("#note").textContent = "发了的作品点“发完了”。电脑开着的话 5 分钟内工作台就会显示“已发”；电脑关着也没事，下次开机自动收。";
+if (false) $("#note").textContent = "发了的作品点“发完了”。电脑开着的话 5 分钟内工作台就会显示“已发”；电脑关着也没事，下次开机自动收。";
 load();
 </script></body></html>
