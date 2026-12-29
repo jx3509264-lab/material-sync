@@ -32,6 +32,10 @@ select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--l
 details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space:pre-wrap;font:14px/1.6 inherit;margin:6px 0 0;background:var(--bg);padding:10px;border-radius:10px}
 .empty{text-align:center;color:var(--faint);padding:40px 0}
 .toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20}.toast.show{opacity:1}
+.mask{position:fixed;inset:0;background:rgba(20,18,40,.45);z-index:40;display:none;align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}.mask.show{display:flex}
+.dlg{background:var(--card);border-radius:18px;padding:20px 18px 16px;width:100%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+.dlg-t{font-size:17px;font-weight:700;text-align:center}.dlg-s{font-size:14px;color:var(--faint);text-align:center;margin:8px 0 16px;line-height:1.5}
+.dlg-b{display:flex;gap:10px}.dlg-b .btn{padding:12px}
 .viewer{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}.viewer.show{display:flex}
 .viewer .bar{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-size:14px}
 .viewer .bar button{background:#ffffff22;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:15px}
@@ -46,6 +50,8 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
 <div class="acc" id="note" style="margin:0 16px;text-align:center">这里只放待发的作品。发了点“发完了”，它就从这里消失，电脑工作台显示“已发”。<br>分给哪个账号在电脑工作台定。</div>
 <div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
   <div class="tip">长按图片 →“存储到照片”。<a href="xhsdiscover://" style="color:#fff">打开小红书</a> · <a href="snssdk1128://" style="color:#fff">打开抖音</a><br>视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
+<div class="mask" id="ask"><div class="dlg"><div class="dlg-t" id="askt"></div><div class="dlg-s" id="asks"></div>
+  <div class="dlg-b"><button class="btn" id="askno">取消</button><button class="btn main" id="askok">确定</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -113,6 +119,11 @@ function render(){
   if ($("#accs")) $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
 }
 const find = id => DATA.作品.find(w=>w.id===id);
+function ask(title, sub, ok){ return new Promise(res => {
+  $("#askt").textContent = title; $("#asks").textContent = sub; $("#askok").textContent = ok || "确定"; $("#ask").classList.add("show");
+  const done = v => { $("#ask").classList.remove("show"); $("#askok").onclick = $("#askno").onclick = $("#ask").onclick = null; res(v); };
+  $("#askok").onclick = e => { e.stopPropagation(); done(true); }; $("#askno").onclick = e => { e.stopPropagation(); done(false); };
+  $("#ask").onclick = e => { if (e.target.id === "ask") done(false); }; }); }
 // 一键去发（只有 https 打开时能用，也就是走缤纷云的时候）：先复制文案，再把图片/视频交给系统分享面板，选小红书或抖音就带着图进发布页，文案长按粘贴
 // 小红书、抖音不让网页直接把文案填进发布框（只有它们审核过的 App 能），所以文案靠剪贴板
 const CAN_SHARE = !!(window.isSecureContext && navigator.canShare);
@@ -143,7 +154,7 @@ document.addEventListener("click", async e => {
     return; }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
   const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
-    if (!confirm(`确定「${w.标题}」已经发出去了？${w.账号?"（账号："+w.账号+"）":"（还没分账号）"}\n点确定后手机上就不再显示这篇。`)) return;
+    if (!(await ask("这篇发完了吗？", `${w.标题.length>18?w.标题.slice(0,18)+"…":w.标题}${w.账号?" · "+w.账号:""}`, "发完了"))) return;
     try { await post("/api/set", {id: w.id, 已发: true}); toast("标好了：已发，这篇从手机上撤下了"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
   const u = t.closest("[data-undo]"); if (u){ try { await post("/api/set", {id: u.dataset.undo, 已发: false}); toast("改回待发了"); load(); } catch(err){ toast("没改上：" + err.message); } return; }
   const da = t.closest("[data-delacc]"); if (da){ if (!confirm(`删掉账号“${da.dataset.delacc}”？（已经分给它的作品不受影响）`)) return;
