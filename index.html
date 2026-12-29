@@ -46,7 +46,7 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
   <div class="acc"><input id="newacc" placeholder="新账号名字"> <button class="btn" style="flex:none;min-width:0;padding:6px 12px" id="addacc">加</button></div>
   <div class="acc" id="note">发了的作品点“发完了”，电脑工作台就会显示“已发”。</div></div>
 <div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
-  <div class="tip">长按图片 →“存储到照片”。视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
+  <div class="tip">长按图片 →“存储到照片”。<a href="xhsdiscover://" style="color:#fff">打开小红书</a> · <a href="snssdk1128://" style="color:#fff">打开抖音</a><br>视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -108,6 +108,7 @@ function render(){
     <div class="chips"><span class="chip">${esc(w.项目)}${w.产品?" · "+esc(w.产品):""}</span><span class="chip">${esc(w.种类)}</span><span class="chip">${esc((w.日期||"").slice(5))}</span>${w.状态==="已发"?`<span class="chip g">已发 ${esc((w.发布时间||"").slice(5))}</span>`:""}</div>
     <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`).join("")}</div>
     ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部</div>`:""}
+    ${CAN_SHARE?`<div class="row"><button class="btn main" data-go="${w.id}">${READY[w.id]?"去发：选小红书 / 抖音":"一键去发"}</button></div>`:""}
     <div class="row"><button class="btn" data-view="${w.id}">存图（${w.文件.length}）</button><button class="btn" data-copy="${w.id}">复制文案</button>
       ${w.状态==="已发"?`<button class="btn" data-undo="${w.id}">改回待发</button>`:`<button class="btn main" data-done="${w.id}">发完了</button>`}</div>
     ${w.文案?`<details><summary>看文案</summary><pre>${esc(w.文案)}</pre></details>`:""}</div>`).join("")
@@ -115,6 +116,19 @@ function render(){
   $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
 }
 const find = id => DATA.作品.find(w=>w.id===id);
+// 一键去发（只有 https 打开时能用，也就是走缤纷云的时候）：先复制文案，再把图片/视频交给系统分享面板，选小红书或抖音就带着图进发布页，文案长按粘贴
+// 小红书、抖音不让网页直接把文案填进发布框（只有它们审核过的 App 能），所以文案靠剪贴板
+const CAN_SHARE = !!(window.isSecureContext && navigator.canShare);
+const READY = {};
+async function prepare(w){
+  const files = [];
+  for (const [i, f] of w.文件.entries()) {
+    const r = await fetch(abs(f.url)); const b = await r.blob();
+    const ext = (f.url.split(".").pop() || "jpg").toLowerCase();
+    files.push(new File([b], `${String(i+1).padStart(2,"0")}.${ext}`, {type: b.type && b.type !== "application/octet-stream" ? b.type : (f.视频 ? "video/mp4" : "image/" + (ext==="jpg"?"jpeg":ext))}));
+  }
+  READY[w.id] = files;
+}
 document.addEventListener("click", async e => {
   const t = e.target;
   const a = t.closest("[data-acc]"); if (a){ acc = a.dataset.acc; localStorage.setItem("acc", acc); return render(); }
@@ -123,6 +137,13 @@ document.addEventListener("click", async e => {
     $("#vtitle").textContent = w.标题; $("#vpics").innerHTML = w.文件.map(f=>f.视频?`<video src="${abs(f.url)}" controls playsinline preload="metadata"></video>`:`<img src="${abs(f.url)}">`).join("");
     $("#viewer").classList.add("show"); return; }
   if (t.closest("#vclose")){ $("#viewer").classList.remove("show"); $("#vpics").innerHTML = ""; return; }
+  const g = t.closest("[data-go]"); if (g){ const w = find(g.dataset.go);
+    if (!READY[w.id]) { g.textContent = "准备图片中…"; try { await prepare(w); toast("准备好了，再点一次"); } catch(err){ toast("图片取不下来：" + err.message); } return render(); }
+    try { await navigator.clipboard.writeText(w.文案 || w.标题); } catch(e){ copy(w.文案 || w.标题); }
+    const data = {files: READY[w.id]};
+    if (!navigator.canShare(data)) return toast("这台手机不支持一次分享这些文件，用“存图”");
+    try { await navigator.share(data); toast("文案已复制，到发布页长按粘贴"); } catch(e){ if (e.name !== "AbortError") toast("没分享出去：" + e.message); }
+    return; }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
   const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
     if (!w.账号 && DATA.账号.length && !confirm("这篇还没分配账号，确定标“已发”吗？")) return;
