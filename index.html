@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="素材同步">
+<meta name="theme-color" content="#f4f3ff">
+<title>素材同步</title>
+<style>
+:root{--bg:#f4f3ff;--card:#fff;--ink:#2d2b45;--faint:#8a87a6;--line:#e7e5f5;--accent:#6c5ce7;--soft:#ecebff;--good:#1f9d6b;--goodsoft:#e3f6ee;--warn:#d9822b}
+@media (prefers-color-scheme:dark){:root{--bg:#17161f;--card:#22212d;--ink:#eceaf7;--faint:#9a97b3;--line:#33313f;--accent:#9d93ff;--soft:#2e2b45;--good:#4cc79a;--goodsoft:#1d3a30}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC",sans-serif;padding:0 0 calc(40px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 0 8px;display:flex;align-items:center;gap:8px}h1 small{font-size:12px;color:var(--faint);font-weight:400;margin-left:auto}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:14px}
+.tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg{display:flex;margin-top:8px;background:var(--soft);border-radius:10px;padding:3px}.seg button{flex:1;border:0;background:none;padding:6px;border-radius:8px;color:var(--ink);font-size:14px}.seg .on{background:var(--card);font-weight:600}
+main{padding:12px 16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:16px;padding:14px;border:1px solid var(--line)}
+.card.done{opacity:.7}
+.top{display:flex;gap:8px;align-items:flex-start}.top b{flex:1;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chip{font-size:12px;background:var(--soft);color:var(--accent);border-radius:6px;padding:2px 8px}.chip.g{background:var(--goodsoft);color:var(--good)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid img,.grid .v{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--soft);display:block}
+.grid .v{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent)}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{flex:1;min-width:30%;border:0;border-radius:10px;padding:11px 10px;font-size:15px;background:var(--soft);color:var(--accent);font-weight:600}
+.btn.main{background:var(--accent);color:#fff}.btn.ok{background:var(--goodsoft);color:var(--good)}
+select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:48%}
+details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space:pre-wrap;font:14px/1.6 inherit;margin:6px 0 0;background:var(--bg);padding:10px;border-radius:10px}
+.empty{text-align:center;color:var(--faint);padding:40px 0}
+.toast{position:fixed;left:50%;bottom:calc(30px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20}.toast.show{opacity:1}
+.viewer{position:fixed;inset:0;background:#000;z-index:30;display:none;flex-direction:column}.viewer.show{display:flex}
+.viewer .bar{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-size:14px}
+.viewer .bar button{background:#ffffff22;color:#fff;border:0;border-radius:999px;padding:6px 14px;font-size:15px}
+.viewer .pics{flex:1;overflow-y:auto;padding:0 0 30px}.viewer .pics img,.viewer .pics video{width:100%;display:block;margin-bottom:8px}
+.viewer .tip{color:#ccc;text-align:center;font-size:13px;padding:0 16px 8px}
+.acc{font-size:13px;color:var(--faint);margin-top:6px}.acc input{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:55%}
+</style></head><body>
+<header><h1>素材同步<small id="time"></small></h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="seg"><button data-st="待发" class="on">待发</button><button data-st="已发">已发</button></div>
+</header>
+<main id="list"><div class="empty">加载中…</div></main>
+<div class="card" style="margin:0 16px"><b>账号</b>
+  <div class="acc" id="accs"></div>
+  <div class="acc"><input id="newacc" placeholder="新账号名字"> <button class="btn" style="flex:none;min-width:0;padding:6px 12px" id="addacc">加</button></div>
+  <div class="acc" id="note">发了的作品点“发完了”，电脑工作台就会显示“已发”。</div></div>
+<div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
+  <div class="tip">长按图片 →“存储到照片”。视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let DATA = {作品:[], 账号:[]}, acc = localStorage.getItem("acc") || "", st = "待发";
+function toast(t){ const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(()=>el.classList.remove("show"), 1800); }
+// 两种打开方式：① 家里 Wi-Fi 直连电脑（/api/…）；② 缤纷云（页面在云上，读 data.json，标记写进 marks.json，电脑每 5 分钟收一次）
+// 云端时：页面放在 GitHub Pages（空壳，不含作品），桶名和随机前缀放在网址 # 后面（不会发给 GitHub），作品从缤纷云桶里读
+const CFGK = "cloudcfg";
+let HASH = new URLSearchParams(location.hash.slice(1));
+if (HASH.get("b") && HASH.get("p")) { try { localStorage.setItem(CFGK, location.hash.slice(1)); } catch(e){} }
+else { try { const v = localStorage.getItem(CFGK); if (v) HASH = new URLSearchParams(v); } catch(e){} }
+const CLOUD = !!(HASH.get("b") && HASH.get("p"));
+const BASE = CLOUD ? `https://${HASH.get("b")}.s3.bitiful.net/${HASH.get("p")}/` : "";
+const abs = u => CLOUD ? BASE + u : u;
+async function marks(){ try { const r = await fetch(abs("marks.json") + "?t=" + Date.now(), {cache:"no-store"}); return r.ok ? await r.json() : {}; } catch(e){ return {}; } }
+async function load(){
+  try {
+    if (CLOUD) {
+      const r = await fetch(abs("data.json") + "?t=" + Date.now(), {cache:"no-store"}); DATA = await r.json();
+      const m = await marks(), gen = DATA.生成 || 0;   // 电脑还没收的手机标记，先叠上去
+      for (const [id, x] of Object.entries(m.作品||{})) { const w = DATA.作品.find(w=>w.id===id); if (!w || (x.t||0) <= gen) continue;
+        if ("账号" in x) w.账号 = x.账号; if ("已发" in x) { w.状态 = x.已发 ? "已发" : "待发"; w.发布时间 = x.已发 ? (x.时间||"") : ""; } }
+      if (Array.isArray(m.账号) && (m.账号t||0) > gen) DATA.账号 = m.账号;
+    } else { const r = await fetch("/api/list", {cache:"no-store"}); if (r.status === 403) { location.reload(); return; } DATA = await r.json(); }
+  } catch(e){ if (!CLOUD && location.hostname.endsWith("github.io")) { $("#list").innerHTML = '<div class="empty">请在电脑工作台“素材同步”页扫码打开</div>'; return; }
+    $("#list").innerHTML = `<div class="empty">${CLOUD ? "读不到云上的清单，过一会儿再试" : "连不上电脑。电脑要开着、和手机连同一个 Wi-Fi"}</div>`; return; }
+  $("#time").textContent = (CLOUD ? "云端 · " : "") + "更新 " + (DATA.时间||"").slice(5); render();
+}
+const hm = () => { const d = new Date(Date.now() + 8*3600e3); return d.toISOString().slice(0,16).replace("T"," "); };  // 北京时间
+async function post(url, body){
+  if (!CLOUD) { const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)}); if (!r.ok) throw new Error((await r.json()).错误 || r.status); return; }
+  if (!DATA.标记上传) throw new Error("电脑超过 7 天没同步了，开一下电脑就好");
+  const m = await marks(); m.作品 = m.作品 || {}; const t = Date.now();
+  if (url === "/api/set") { const x = m.作品[body.id] = {...(m.作品[body.id]||{}), t}; if ("账号" in body) x.账号 = body.账号; if ("已发" in body) { x.已发 = body.已发; x.时间 = hm(); } }
+  else { let acc = Array.isArray(m.账号) && (m.账号t||0) > (DATA.生成||0) ? m.账号 : DATA.账号.slice();
+    acc = acc.filter(a=>a.名字!==body.名字); if (!body.删) acc.push({名字: body.名字, 项目: body.项目||""}); m.账号 = acc; m.账号t = t; }
+  const r = await fetch(DATA.标记上传, {method:"PUT", headers:{"Content-Type":"application/json"}, body: JSON.stringify(m)});
+  if (!r.ok) throw new Error("存不上（" + r.status + "）");
+}
+function copy(text){
+  // 局域网 http 地址用不了新的剪贴板接口，用老办法
+  const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length); let ok = false; try { ok = document.execCommand("copy"); } catch(e){}
+  ta.remove(); if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast("文案已复制")); else toast(ok ? "文案已复制" : "复制不了，展开文案长按复制");
+}
+const accOpts = (cur, proj) => `<option value="">未分配账号</option>` + DATA.账号.filter(a=>!a.项目 || a.项目===proj || a.名字===cur).map(a=>`<option ${a.名字===cur?"selected":""}>${esc(a.名字)}</option>`).join("");
+function render(){
+  const names = DATA.账号.map(a=>a.名字);
+  if (acc && acc !== "_none" && !names.includes(acc)) acc = "";
+  $("#tabs").innerHTML = [["","全部"],["_none","未分配"],...names.map(n=>[n,n])].map(([v,t])=>{
+    const n = DATA.作品.filter(w=>w.状态===st && (v===""||(v==="_none"?!w.账号:w.账号===v))).length;
+    return `<button class="tab ${acc===v?"on":""}" data-acc="${esc(v)}">${esc(t)} ${n}</button>`; }).join("");
+  document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on", b.dataset.st===st));
+  let ws = DATA.作品.filter(w=>w.状态===st && (acc===""||(acc==="_none"?!w.账号:w.账号===acc)));
+  if (st === "已发") ws = ws.sort((a,b)=>(b.发布时间||"").localeCompare(a.发布时间||"")).slice(0, 40);
+  $("#list").innerHTML = ws.length ? ws.map(w=>`<div class="card ${w.状态==="已发"?"done":""}">
+    <div class="top"><b>${esc(w.标题)}</b><select data-set="${w.id}">${accOpts(w.账号, w.项目)}</select></div>
+    <div class="chips"><span class="chip">${esc(w.项目)}${w.产品?" · "+esc(w.产品):""}</span><span class="chip">${esc(w.种类)}</span><span class="chip">${esc((w.日期||"").slice(5))}</span>${w.状态==="已发"?`<span class="chip g">已发 ${esc((w.发布时间||"").slice(5))}</span>`:""}</div>
+    <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`).join("")}</div>
+    ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部</div>`:""}
+    <div class="row"><button class="btn" data-view="${w.id}">存图（${w.文件.length}）</button><button class="btn" data-copy="${w.id}">复制文案</button>
+      ${w.状态==="已发"?`<button class="btn" data-undo="${w.id}">改回待发</button>`:`<button class="btn main" data-done="${w.id}">发完了</button>`}</div>
+    ${w.文案?`<details><summary>看文案</summary><pre>${esc(w.文案)}</pre></details>`:""}</div>`).join("")
+    : `<div class="empty">${st==="待发"?"没有待发的作品 🎉":"还没有已发的"}</div>`;
+  $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
+}
+const find = id => DATA.作品.find(w=>w.id===id);
+document.addEventListener("click", async e => {
+  const t = e.target;
+  const a = t.closest("[data-acc]"); if (a){ acc = a.dataset.acc; localStorage.setItem("acc", acc); return render(); }
+  const s = t.closest("[data-st]"); if (s){ st = s.dataset.st; return render(); }
+  const v = t.closest("[data-view]"); if (v){ const w = find(v.dataset.view);
+    $("#vtitle").textContent = w.标题; $("#vpics").innerHTML = w.文件.map(f=>f.视频?`<video src="${abs(f.url)}" controls playsinline preload="metadata"></video>`:`<img src="${abs(f.url)}">`).join("");
+    $("#viewer").classList.add("show"); return; }
+  if (t.closest("#vclose")){ $("#viewer").classList.remove("show"); $("#vpics").innerHTML = ""; return; }
+  const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
+  const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
+    if (!w.账号 && DATA.账号.length && !confirm("这篇还没分配账号，确定标“已发”吗？")) return;
+    try { await post("/api/set", {id: w.id, 已发: true}); toast("标好了：已发"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
+  const u = t.closest("[data-undo]"); if (u){ try { await post("/api/set", {id: u.dataset.undo, 已发: false}); toast("改回待发了"); load(); } catch(err){ toast("没改上：" + err.message); } return; }
+  const da = t.closest("[data-delacc]"); if (da){ if (!confirm(`删掉账号“${da.dataset.delacc}”？（已经分给它的作品不受影响）`)) return;
+    await post("/api/accounts", {名字: da.dataset.delacc, 删: true}); return load(); }
+  if (t.closest("#addacc")){ const n = $("#newacc").value.trim(); if (!n) return; await post("/api/accounts", {名字: n}); $("#newacc").value = ""; toast("加好了"); return load(); }
+});
+document.addEventListener("change", async e => { const el = e.target; if (!el.dataset.set) return;
+  try { await post("/api/set", {id: el.dataset.set, 账号: el.value}); toast(el.value ? "分给了 " + el.value : "取消分配"); load(); } catch(err){ toast("没存上：" + err.message); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+if (CLOUD) $("#note").textContent = "发了的作品点“发完了”。电脑开着的话 5 分钟内工作台就会显示“已发”；电脑关着也没事，下次开机自动收。";
+load();
+</script></body></html>
