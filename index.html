@@ -73,7 +73,7 @@ const CLOUD = !!(HASH.get("b") && HASH.get("p"));
 const BASE = CLOUD ? `https://${HASH.get("b")}.s3.bitiful.net/${HASH.get("p")}/` : "";
 const abs = u => CLOUD ? BASE + u : u;
 async function marks(){ try { const r = await fetch(abs("marks.json") + "?t=" + Date.now(), {cache:"no-store"}); return r.ok ? await r.json() : {}; } catch(e){ return {}; } }
-const VER = "20261230161446";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
+const VER = "20261230234506";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
 async function checkVer(){ if (!CLOUD) return; try { const h = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
   const m = h.match(/const VER = "(\d+)"/); if (m && m[1] !== VER) location.replace(location.pathname + "?v=" + m[1] + location.hash); } catch(e){} }
 async function load(){ checkVer();
@@ -154,13 +154,15 @@ const CAN_SHARE = !!(window.isSecureContext && navigator.canShare);
 const READY = {};
 const BUSY = {};
 // 取文件：绕开缓存（图片先被 <img> 缓存过会没有跨域头，就会“取不下来”），显示下载进度
+const LOUD = {};   // 老板点了按钮、在等这篇：才显示进度
 async function prepare(w){ const key = w.id;
-  const files = []; let got = 0;
+  const files = []; let got = 0, last = 0;
   for (const [i, f] of w.文件.entries()) {
     const r = await fetch(abs(f.url) + (CLOUD ? "?dl=" + Date.now() : ""), {cache: "no-store", mode: "cors"});
     if (!r.ok) throw new Error("HTTP " + r.status);
     const total = +(r.headers.get("Content-Length")||0), rd = r.body && r.body.getReader ? r.body.getReader() : null, chunks = [];
     if (rd) { for (;;) { const {done, value} = await rd.read(); if (done) break; chunks.push(value); got += value.length;
+        if (!LOUD[key] || Date.now() - last < 1000) continue; last = Date.now();
         BUSY[key] = `下载中 ${(got/1048576).toFixed(0)}${total?" / "+(total/1048576).toFixed(0):""} MB`; document.querySelectorAll(`[data-save="${w.id}"],[data-go="${w.id}"]`).forEach(el=>el.textContent = BUSY[key]); } }
     const b = rd ? new Blob(chunks, {type: r.headers.get("Content-Type")||""}) : await r.blob();
     const ext = (f.url.split(".").pop() || "jpg").toLowerCase();
@@ -173,11 +175,11 @@ const LOAD = {};
 // 清掉下好的文件（只在网页内存里，不碰相册）：发完了的、已经不在待发里的（老板 12-30 要）
 function drop(id){ delete READY[id]; delete BUSY[id]; delete LOAD[id]; }
 function forget(){ const keep = new Set(DATA.作品.filter(w=>w.状态==="待发").map(w=>w.id)); for (const id of Object.keys(READY)) if (!keep.has(id)) drop(id); }
-function dl(w){ if (!LOAD[w.id]) { BUSY[w.id] = "准备中…"; render();
+function dl(w, quiet){ if (!LOAD[w.id]) { if (!quiet) { LOUD[w.id] = 1; BUSY[w.id] = "准备中…"; render(); }
     LOAD[w.id] = prepare(w).then(()=>render(), err=>{ delete BUSY[w.id]; delete LOAD[w.id]; render(); throw err; }); }
   return LOAD[w.id]; }
 async function ready(w){ if (READY[w.id]) return true;
-  if (LOAD[w.id]) { toast("还在下载，下好了按钮会变，再点就行"); return false; }
+  if (LOAD[w.id]) { LOUD[w.id] = 1; BUSY[w.id] = BUSY[w.id] || "下载中…"; render(); toast("还在下载，下好了按钮会变，再点就行"); return false; }
   try { await dl(w); toast("下好了，再点一次"); } catch(err){ toast("没下下来：" + err.message + "，网好一点再试"); }
   return false; }
 // 打开页面就先在后台下好（老板 12-30 选：视频大、云在国内，从美国下要 40 多秒）。每台手机自己开关，记在本机
@@ -185,7 +187,7 @@ const autoOn = () => { try { return localStorage.getItem("预下") !== "0"; } ca
 let autoRun = false;
 async function autoDl(){ if (!CLOUD || !CAN_SHARE || !autoOn() || autoRun) return; autoRun = true;
   try { const ws = DATA.作品.filter(w=>w.状态==="待发" && (acc===""||(acc==="_none"?!w.账号:w.账号===acc))).slice(0, 3);  // 最多先下 3 篇，免得手机内存不够
-    for (const w of ws) { if (!autoOn()) break; if (READY[w.id]) continue; try { await dl(w); } catch(e){} } }
+    for (const w of ws) { if (!autoOn()) break; if (READY[w.id]) continue; try { await dl(w, true); } catch(e){} } }   // 后台先下：静默，按钮不跳数字
   finally { autoRun = false; } }
 function autoLabel(){ const el = $("#autodl"); if (el) el.textContent = "打开就先下好：" + (autoOn() ? "开（点这里关，省流量）" : "关（点这里开）"); }
 document.addEventListener("click", async e => {
