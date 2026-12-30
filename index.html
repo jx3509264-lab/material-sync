@@ -181,15 +181,7 @@ document.addEventListener("click", async e => {
     try { await navigator.share(data); toast("正文已复制，到发布页长按粘贴；标题在上面单独复制"); } catch(e){ if (e.name !== "AbortError") toast("没分享出去：" + e.message); }
     return; }
   const sv = t.closest("[data-save]"); if (sv){ const w = find(sv.dataset.save);
-    // 一点就存进相册：网页自己做不到（苹果不让网页直接写相册），借手机“快捷指令”App 里的“存素材”指令来存（老板 12-29 要）
-    if (CLOUD) {
-      let has = false; try { has = localStorage.getItem("捷径") === "1"; } catch(e){}
-      if (!has) { const ok = await ask("装一次“存素材”快捷指令", "装好以后点“保存”就直接存进相册，不用再选。怎么装看电脑工作台“素材同步”页。", "我装好了");
-        if (!ok) { if (!(await ready(w, "s" + w.id))) return; try { await navigator.share({files: READY[w.id]}); } catch(e){} return; }
-        try { localStorage.setItem("捷径", "1"); } catch(e){} }
-      const urls = w.文件.map(f=>abs(f.url)).join("\n");
-      location.href = "shortcuts://run-shortcut?name=" + encodeURIComponent("存素材") + "&input=text&text=" + encodeURIComponent(urls);
-      toast("正在存进相册（视频大，要等一会儿）"); return; }
+    // 保存：先下载，再点一次弹系统分享面板，选“存储视频/存储图像”进相册（老板 12-30 定先不装快捷指令，多点一下可以）
     if (!CAN_SHARE) { t.closest(".card").querySelector("[data-view]")?.click(); return; }
     if (!(await ready(w, "s" + w.id))) return;
     try { await navigator.share({files: READY[w.id]}); toast("选“存储视频 / 存储图像”就存进相册了"); } catch(e){ if (e.name !== "AbortError") toast("没存上：" + e.message); }
