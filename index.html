@@ -54,7 +54,7 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
 <main id="list"><div class="empty">加载中…</div></main>
 <div class="acc" id="note" style="margin:0 16px;text-align:center">这里只放待发的作品。发了点“发完了”，它就从这里消失，电脑工作台显示“已发”。<br>分给哪个账号在电脑工作台定。</div>
 <div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
-  <div class="tip">长按图片 →“存储到照片”。<a href="xhsdiscover://" style="color:#fff">打开小红书</a> · <a href="snssdk1128://" style="color:#fff">打开抖音</a><br>视频点开播放，再点分享 →“存储视频”。</div><div class="pics" id="vpics"></div></div>
+  <div class="pics" id="vpics"></div></div>
 <div class="mask" id="ask"><div class="dlg"><div class="dlg-t" id="askt"></div><div class="dlg-s" id="asks"></div>
   <div class="dlg-b"><button class="btn" id="askno">取消</button><button class="btn main" id="askok">确定</button></div></div></div>
 <div class="toast" id="toast"></div>
@@ -73,7 +73,7 @@ const CLOUD = !!(HASH.get("b") && HASH.get("p"));
 const BASE = CLOUD ? `https://${HASH.get("b")}.s3.bitiful.net/${HASH.get("p")}/` : "";
 const abs = u => CLOUD ? BASE + u : u;
 async function marks(){ try { const r = await fetch(abs("marks.json") + "?t=" + Date.now(), {cache:"no-store"}); return r.ok ? await r.json() : {}; } catch(e){ return {}; } }
-const VER = "20261230154529";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
+const VER = "20261230160256";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
 async function checkVer(){ if (!CLOUD) return; try { const h = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
   const m = h.match(/const VER = "(\d+)"/); if (m && m[1] !== VER) location.replace(location.pathname + "?v=" + m[1] + location.hash); } catch(e){} }
 async function load(){ checkVer();
