@@ -24,12 +24,14 @@ html,body{overflow-x:hidden}.card{min-width:0}
 .accpick{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--faint)}.accpick select{flex:1;max-width:none;font-size:15px;padding:8px 10px;border-radius:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.chip{font-size:12px;background:var(--soft);color:var(--accent);border-radius:6px;padding:2px 8px}.chip.g{background:var(--goodsoft);color:var(--good)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.grid img,.grid .v{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--soft);display:block}
+.th{position:relative}.th .tag:empty{display:none}.th .tag{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;padding:1px 7px;border-radius:999px}.vlab{color:#fff;font-size:13px;margin:10px 0 4px;opacity:.85}
 .grid .v{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--accent)}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .btn{flex:1;min-width:0;border:0;border-radius:10px;padding:11px 10px;font-size:15px;background:var(--soft);color:var(--accent);font-weight:600}
 .btn.main{background:var(--accent);color:#fff}
 .cp{background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:10px}.cp-h{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--faint);margin-bottom:4px}
 .cp-h button{border:0;background:var(--soft);color:var(--accent);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+.cp-fold{flex:1;cursor:pointer}.cp-fold i{font-style:normal;color:var(--accent);margin-left:4px}.cp:not(.open) .cp-more{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;color:var(--faint)}.cp:not(.open) .cp-tags{display:none}
 .cp-t{font-size:16px;font-weight:700;line-height:1.5}.cp-b{white-space:pre-wrap;font-size:14.5px;line-height:1.7}.cp-tags{color:#3b6fd8;margin-top:6px;font-size:14px}.btn.ok{background:var(--goodsoft);color:var(--good)}
 select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);max-width:48%}
 details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space:pre-wrap;font:14px/1.6 inherit;margin:6px 0 0;background:var(--bg);padding:10px;border-radius:10px}
@@ -71,7 +73,10 @@ const CLOUD = !!(HASH.get("b") && HASH.get("p"));
 const BASE = CLOUD ? `https://${HASH.get("b")}.s3.bitiful.net/${HASH.get("p")}/` : "";
 const abs = u => CLOUD ? BASE + u : u;
 async function marks(){ try { const r = await fetch(abs("marks.json") + "?t=" + Date.now(), {cache:"no-store"}); return r.ok ? await r.json() : {}; } catch(e){ return {}; } }
-async function load(){
+const VER = "20261230154529";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
+async function checkVer(){ if (!CLOUD) return; try { const h = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
+  const m = h.match(/const VER = "(\d+)"/); if (m && m[1] !== VER) location.replace(location.pathname + "?v=" + m[1] + location.hash); } catch(e){} }
+async function load(){ checkVer();
   try {
     if (CLOUD) {
       const r = await fetch(abs("data.json") + "?t=" + Date.now(), {cache:"no-store"}); DATA = await r.json();
@@ -113,7 +118,7 @@ function render(){
   $("#list").innerHTML = ws.length ? ws.map(w=>`<div class="card ${w.状态==="已发"?"done":""}">
     <div class="top"><b>${esc(w.标题)}</b><span class="chip" style="flex:none;${w.账号?"":"background:#fde2e2;color:#c0392b"}">${w.账号?"👤 "+esc(w.账号):"还没分账号"}</span></div>
     <div class="chips"><span class="chip">${esc(w.项目)}${w.产品?" · "+esc(w.产品):""}</span><span class="chip">${esc(w.种类)}</span><span class="chip">${esc((w.日期||"").slice(5))}</span>${w.状态==="已发"?`<span class="chip g">已发 ${esc((w.发布时间||"").slice(5))}</span>`:""}</div>
-    <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`).join("")}</div>
+    <div class="grid" data-view="${w.id}">${w.文件.slice(0,6).map(f=>`<div class="th">${f.视频?'<div class="v">▶</div>':`<img loading="lazy" src="${abs(f.url)}">`}<span class="tag">${f.封面?"封面":f.视频?"视频":""}</span></div>`).join("")}</div>
     ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部、保存</div>`:""}
     ${copyBox(w)}
     <div class="row">${CAN_SHARE?`<button class="btn main" data-go="${w.id}">${BUSY[w.id]||(READY[w.id]?"去发（选小红书/抖音）":"一键去发")}</button>`:""}
@@ -135,7 +140,9 @@ function splitCopy(md){
 const bodyText = c => [c.正文, c.话题].filter(Boolean).join("\n\n");
 function copyBox(w){ const c = splitCopy(w.文案), t = c.标题 || w.标题;
   return `<div class="cp"><div class="cp-h">标题<button data-ct="${w.id}">复制标题</button></div><div class="cp-t">${esc(t)}</div></div>
-    <div class="cp"><div class="cp-h">正文 + 话题<button data-cb="${w.id}">复制正文</button></div><div class="cp-b">${esc(c.正文)}</div>${c.话题?`<div class="cp-tags">${esc(c.话题)}</div>`:""}</div>`; }
+    <div class="cp${OPEN[w.id]?" open":""}"><div class="cp-h"><span class="cp-fold" data-fold="${w.id}">正文 + 话题 <i>${OPEN[w.id]?"收起 ▴":"展开 ▾"}</i></span><button data-cb="${w.id}">复制正文</button></div>
+      <div class="cp-more" data-fold="${w.id}"><div class="cp-b">${esc(c.正文)}</div>${c.话题?`<div class="cp-tags">${esc(c.话题)}</div>`:""}</div></div>`; }
+const OPEN = {};  // 正文+话题默认折叠，点开的记在这（老板 12-30 要：作品多了框太大）
 function ask(title, sub, ok){ return new Promise(res => {
   $("#askt").textContent = title; $("#asks").textContent = sub; $("#askok").textContent = ok || "确定"; $("#ask").classList.add("show");
   const done = v => { $("#ask").classList.remove("show"); $("#askok").onclick = $("#askno").onclick = $("#ask").onclick = null; res(v); };
@@ -170,7 +177,7 @@ document.addEventListener("click", async e => {
   const a = t.closest("[data-acc]"); if (a){ acc = a.dataset.acc; localStorage.setItem("acc", acc); return render(); }
   const s = t.closest("[data-st]"); if (s){ st = s.dataset.st; return render(); }
   const v = t.closest("[data-view]"); if (v){ const w = find(v.dataset.view);
-    $("#vtitle").textContent = w.标题; $("#vpics").innerHTML = w.文件.map(f=>f.视频?`<video src="${abs(f.url)}" controls playsinline preload="metadata"></video>`:`<img src="${abs(f.url)}">`).join("");
+    $("#vtitle").textContent = w.标题; $("#vpics").innerHTML = w.文件.map(f=>(f.封面?'<div class="vlab">↓ 封面（发的时候选它当封面）</div>':f.视频?'<div class="vlab">↓ 视频</div>':"")+(f.视频?`<video src="${abs(f.url)}" controls playsinline preload="metadata"></video>`:`<img src="${abs(f.url)}">`)).join("");
     $("#viewer").classList.add("show"); return; }
   if (t.closest("#vclose")){ $("#viewer").classList.remove("show"); $("#vpics").innerHTML = ""; return; }
   const g = t.closest("[data-go]"); if (g){ const w = find(g.dataset.go);
@@ -186,6 +193,7 @@ document.addEventListener("click", async e => {
     if (!(await ready(w, "s" + w.id))) return;
     try { await navigator.share({files: READY[w.id]}); toast("选“存储视频 / 存储图像”就存进相册了"); } catch(e){ if (e.name !== "AbortError") toast("没存上：" + e.message); }
     return; }
+  const fd = t.closest("[data-fold]"); if (fd){ const id = fd.dataset.fold; OPEN[id] = !OPEN[id]; return render(); }
   const ctt = t.closest("[data-ct]"); if (ctt){ const w = find(ctt.dataset.ct); const c = splitCopy(w.文案); return copyNow(c.标题 || w.标题, "标题已复制"); }
   const cb = t.closest("[data-cb]"); if (cb){ const w = find(cb.dataset.cb); return copyNow(bodyText(splitCopy(w.文案)), "正文和话题已复制"); }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
