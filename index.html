@@ -52,7 +52,7 @@ details{margin-top:8px}summary{color:var(--faint);font-size:13px}pre{white-space
   <label class="accpick">看哪个号 <select id="accsel"></select></label>
 </header>
 <main id="list"><div class="empty">加载中…</div></main>
-<div class="acc" id="note" style="margin:0 16px;text-align:center">这里只放待发的作品。发了点“发完了”，它就从这里消失，电脑工作台显示“已发”。<br>分给哪个账号在电脑工作台定。</div>
+<div class="acc" id="note" style="margin:0 16px;text-align:center">这里只放待发的作品。发了点“发完了”，它就从这里消失，电脑工作台显示“已发”。<br>分给哪个账号在电脑工作台定。<br><a id="autodl" style="color:var(--accent)"></a></div>
 <div class="viewer" id="viewer"><div class="bar"><span id="vtitle"></span><button id="vclose">关闭</button></div>
   <div class="pics" id="vpics"></div></div>
 <div class="mask" id="ask"><div class="dlg"><div class="dlg-t" id="askt"></div><div class="dlg-s" id="asks"></div>
@@ -73,7 +73,7 @@ const CLOUD = !!(HASH.get("b") && HASH.get("p"));
 const BASE = CLOUD ? `https://${HASH.get("b")}.s3.bitiful.net/${HASH.get("p")}/` : "";
 const abs = u => CLOUD ? BASE + u : u;
 async function marks(){ try { const r = await fetch(abs("marks.json") + "?t=" + Date.now(), {cache:"no-store"}); return r.ok ? await r.json() : {}; } catch(e){ return {}; } }
-const VER = "20261230160336";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
+const VER = "20261230160819";  // 改手机页时变；发现网上的版本不一样就自己刷新（手机会缓存旧页面）
 async function checkVer(){ if (!CLOUD) return; try { const h = await (await fetch(location.pathname + "?v=" + Date.now(), {cache:"no-store"})).text();
   const m = h.match(/const VER = "(\d+)"/); if (m && m[1] !== VER) location.replace(location.pathname + "?v=" + m[1] + location.hash); } catch(e){} }
 async function load(){ checkVer();
@@ -87,7 +87,7 @@ async function load(){ checkVer();
     } else { const r = await fetch("/api/list", {cache:"no-store"}); if (r.status === 403) { location.reload(); return; } DATA = await r.json(); }
   } catch(e){ if (!CLOUD && location.hostname.endsWith("github.io")) { $("#list").innerHTML = '<div class="empty">请在电脑工作台“素材同步”页扫码打开</div>'; return; }
     $("#list").innerHTML = `<div class="empty">${CLOUD ? "读不到云上的清单，过一会儿再试" : "连不上电脑。电脑要开着、和手机连同一个 Wi-Fi"}</div>`; return; }
-  $("#time").textContent = (CLOUD ? "云端 · " : "") + "更新 " + (DATA.时间||"").slice(5); render();
+  $("#time").textContent = (CLOUD ? "云端 · " : "") + "更新 " + (DATA.时间||"").slice(5); forget(); render(); autoLabel(); autoDl();
 }
 const hm = () => { const d = new Date(Date.now() + 8*3600e3); return d.toISOString().slice(0,16).replace("T"," "); };  // 北京时间
 async function post(url, body){
@@ -122,7 +122,7 @@ function render(){
     ${w.文件.length>6?`<div class="acc">共 ${w.文件.length} 个，点图片看全部、保存</div>`:""}
     ${copyBox(w)}
     <div class="row">${CAN_SHARE?`<button class="btn main" data-go="${w.id}">${BUSY[w.id]||(READY[w.id]?"去发（选小红书/抖音）":"一键去发")}</button>`:""}
-      <button class="btn" data-save="${w.id}">${BUSY["s"+w.id]||(CAN_SHARE&&READY[w.id]?"存到手机":"保存")}</button></div>
+      <button class="btn" data-save="${w.id}">${BUSY[w.id]||(CAN_SHARE&&READY[w.id]?"存到手机":"保存")}</button></div>
     <div class="row"><button class="btn ok" data-done="${w.id}">发完了</button></div></div>`).join("")
     : `<div class="empty">${st==="待发"?"没有待发的作品 🎉":"还没有已发的"}</div>`;
   if ($("#accs")) $("#accs").innerHTML = DATA.账号.length ? DATA.账号.map(a=>`<span class="chip" style="margin:0 6px 6px 0;display:inline-block">${esc(a.名字)}${a.项目?" · "+esc(a.项目):""} <a data-delacc="${esc(a.名字)}" style="color:var(--faint)">✕</a></span>`).join("") : "还没有账号，下面加一个（也可以在电脑工作台加）";
@@ -154,24 +154,40 @@ const CAN_SHARE = !!(window.isSecureContext && navigator.canShare);
 const READY = {};
 const BUSY = {};
 // 取文件：绕开缓存（图片先被 <img> 缓存过会没有跨域头，就会“取不下来”），显示下载进度
-async function prepare(w, key){
+async function prepare(w){ const key = w.id;
   const files = []; let got = 0;
   for (const [i, f] of w.文件.entries()) {
     const r = await fetch(abs(f.url) + (CLOUD ? "?dl=" + Date.now() : ""), {cache: "no-store", mode: "cors"});
     if (!r.ok) throw new Error("HTTP " + r.status);
     const total = +(r.headers.get("Content-Length")||0), rd = r.body && r.body.getReader ? r.body.getReader() : null, chunks = [];
     if (rd) { for (;;) { const {done, value} = await rd.read(); if (done) break; chunks.push(value); got += value.length;
-        BUSY[key] = `下载中 ${(got/1048576).toFixed(0)}${total?" / "+(total/1048576).toFixed(0):""} MB`; const el = document.querySelector(`[data-${key[0]==="s"?"save":"go"}="${w.id}"]`); if (el) el.textContent = BUSY[key]; } }
+        BUSY[key] = `下载中 ${(got/1048576).toFixed(0)}${total?" / "+(total/1048576).toFixed(0):""} MB`; document.querySelectorAll(`[data-save="${w.id}"],[data-go="${w.id}"]`).forEach(el=>el.textContent = BUSY[key]); } }
     const b = rd ? new Blob(chunks, {type: r.headers.get("Content-Type")||""}) : await r.blob();
     const ext = (f.url.split(".").pop() || "jpg").toLowerCase();
     files.push(new File([b], `${String(i+1).padStart(2,"0")}.${ext}`, {type: b.type && b.type !== "application/octet-stream" ? b.type : (f.视频 ? "video/mp4" : "image/" + (ext==="jpg"?"jpeg":ext))}));
   }
   READY[w.id] = files; delete BUSY[key];
 }
-async function ready(w, key){ if (READY[w.id]) return true; if (BUSY[key]) return false;
-  BUSY[key] = "准备中…"; render();
-  try { await prepare(w, key); toast("下好了，再点一次"); } catch(err){ delete BUSY[key]; toast("没下下来：" + err.message + "，网好一点再试"); }
-  render(); return false; }
+// 下载：同一篇只下一次（自动先下和手点共用）
+const LOAD = {};
+// 清掉下好的文件（只在网页内存里，不碰相册）：发完了的、已经不在待发里的（老板 12-30 要）
+function drop(id){ delete READY[id]; delete BUSY[id]; delete LOAD[id]; }
+function forget(){ const keep = new Set(DATA.作品.filter(w=>w.状态==="待发").map(w=>w.id)); for (const id of Object.keys(READY)) if (!keep.has(id)) drop(id); }
+function dl(w){ if (!LOAD[w.id]) { BUSY[w.id] = "准备中…"; render();
+    LOAD[w.id] = prepare(w).then(()=>render(), err=>{ delete BUSY[w.id]; delete LOAD[w.id]; render(); throw err; }); }
+  return LOAD[w.id]; }
+async function ready(w){ if (READY[w.id]) return true;
+  if (LOAD[w.id]) { toast("还在下载，下好了按钮会变，再点就行"); return false; }
+  try { await dl(w); toast("下好了，再点一次"); } catch(err){ toast("没下下来：" + err.message + "，网好一点再试"); }
+  return false; }
+// 打开页面就先在后台下好（老板 12-30 选：视频大、云在国内，从美国下要 40 多秒）。每台手机自己开关，记在本机
+const autoOn = () => { try { return localStorage.getItem("预下") !== "0"; } catch(e){ return true; } };
+let autoRun = false;
+async function autoDl(){ if (!CLOUD || !CAN_SHARE || !autoOn() || autoRun) return; autoRun = true;
+  try { const ws = DATA.作品.filter(w=>w.状态==="待发" && (acc===""||(acc==="_none"?!w.账号:w.账号===acc))).slice(0, 3);  // 最多先下 3 篇，免得手机内存不够
+    for (const w of ws) { if (!autoOn()) break; if (READY[w.id]) continue; try { await dl(w); } catch(e){} } }
+  finally { autoRun = false; } }
+function autoLabel(){ const el = $("#autodl"); if (el) el.textContent = "打开就先下好：" + (autoOn() ? "开（点这里关，省流量）" : "关（点这里开）"); }
 document.addEventListener("click", async e => {
   const t = e.target;
   const a = t.closest("[data-acc]"); if (a){ acc = a.dataset.acc; localStorage.setItem("acc", acc); return render(); }
@@ -181,7 +197,7 @@ document.addEventListener("click", async e => {
     $("#viewer").classList.add("show"); return; }
   if (t.closest("#vclose")){ $("#viewer").classList.remove("show"); $("#vpics").innerHTML = ""; return; }
   const g = t.closest("[data-go]"); if (g){ const w = find(g.dataset.go);
-    if (!(await ready(w, w.id))) return;
+    if (!(await ready(w))) return;
     const c = splitCopy(w.文案); try { await navigator.clipboard.writeText(bodyText(c)); } catch(e){ copy(bodyText(c)); }
     const vids = READY[w.id].filter(f=>f.type.startsWith("video")), data = {files: vids.length ? vids : READY[w.id]};
     if (!navigator.canShare(data)) return toast("这台手机不支持直接分享，先“保存”再去 App 里选");
@@ -190,16 +206,17 @@ document.addEventListener("click", async e => {
   const sv = t.closest("[data-save]"); if (sv){ const w = find(sv.dataset.save);
     // 保存：先下载，再点一次弹系统分享面板，选“存储视频/存储图像”进相册（老板 12-30 定先不装快捷指令，多点一下可以）
     if (!CAN_SHARE) { t.closest(".card").querySelector("[data-view]")?.click(); return; }
-    if (!(await ready(w, "s" + w.id))) return;
+    if (!(await ready(w))) return;
     try { await navigator.share({files: READY[w.id]}); toast("✓ 保存好了"); } catch(e){ if (e.name !== "AbortError") toast("没存上：" + e.message); }
     return; }
   const fd = t.closest("[data-fold]"); if (fd){ const id = fd.dataset.fold; OPEN[id] = !OPEN[id]; return render(); }
+  if (t.closest("#autodl")){ const on = !autoOn(); try { localStorage.setItem("预下", on ? "1" : "0"); } catch(e){} autoLabel(); toast(on ? "开了：打开页面就先下好" : "关了：点保存时才下"); if (on) autoDl(); return; }
   const ctt = t.closest("[data-ct]"); if (ctt){ const w = find(ctt.dataset.ct); const c = splitCopy(w.文案); return copyNow(c.标题 || w.标题, "标题已复制"); }
   const cb = t.closest("[data-cb]"); if (cb){ const w = find(cb.dataset.cb); return copyNow(bodyText(splitCopy(w.文案)), "正文和话题已复制"); }
   const c = t.closest("[data-copy]"); if (c){ const w = find(c.dataset.copy); return copy(w.文案 || w.标题); }
   const d = t.closest("[data-done]"); if (d){ const w = find(d.dataset.done);
     if (!(await ask("这篇发完了吗？", `${w.标题.length>18?w.标题.slice(0,18)+"…":w.标题}${w.账号?" · "+w.账号:""}`, "发完了"))) return;
-    try { await post("/api/set", {id: w.id, 已发: true}); toast("标好了：已发，这篇从手机上撤下了"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
+    try { await post("/api/set", {id: w.id, 已发: true}); drop(w.id); toast("标好了：已发，这篇从手机上撤下了"); load(); } catch(err){ toast("没标上：" + err.message); } return; }
   const u = t.closest("[data-undo]"); if (u){ try { await post("/api/set", {id: u.dataset.undo, 已发: false}); toast("改回待发了"); load(); } catch(err){ toast("没改上：" + err.message); } return; }
   const da = t.closest("[data-delacc]"); if (da){ if (!confirm(`删掉账号“${da.dataset.delacc}”？（已经分给它的作品不受影响）`)) return;
     await post("/api/accounts", {名字: da.dataset.delacc, 删: true}); return load(); }
